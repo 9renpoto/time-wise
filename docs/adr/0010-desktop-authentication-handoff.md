@@ -52,7 +52,7 @@ The desktop scheme uses the reverse-domain `win.9renpoto` namespace. These are
 allocated official deployment settings, not a requirement for forks or other
 self-hosted deployments. They do not change the existing release bundle ID or
 history storage identity. DNS records, Worker custom-domain bindings, TLS and
-GitHub App registration are implementation/acceptance work in #194; this ADR
+GitHub App registration are implementation/acceptance work in #279; this ADR
 alone does not establish that the addresses are provisioned or reachable.
 
 
@@ -275,8 +275,10 @@ Reference: [Cloudflare deployment buttons](https://developers.cloudflare.com/wor
 This layer builds on the persistence and session contracts. The policies and complete protocol, timeout values, API and recovery details
 below are accepted. Deployment origin values remain
 operator-selected per deployment, rather than one repository-wide hostname.
-#194 owns the deploy template, origin configuration and GitHub registration
-checks; real provider traffic stays disabled until those checks pass.
+#194 owns the Worker foundation and self-hosting deploy template, while #279
+owns official domain deployment, HTTPS acceptance and operator GitHub App
+registration checks; real provider traffic stays disabled until those checks
+pass.
 
 ### Browser binding and processing bounds
 
@@ -559,7 +561,8 @@ acceptance obligations, not established runtime evidence:
 
 | Issue | Delivery boundary |
 | --- | --- |
-| #194 | Rust Worker foundation, deploy button/template, official DNS/HTTPS and operator GitHub App setup checks. |
+| #194 | Rust Worker foundation, celld verification harness, SDK tooling policy and reproducible self-host deploy button/template. |
+| #279 | Official Cloudflare deployment configuration, DNS/TLS/HTTPS acceptance and operator GitHub App registration checks. |
 | #195 | D1 schema, guarded transactions, races and account identity uniqueness. |
 | #196 | GitHub provider calls and callback processing. |
 | #197 | Session rotation, freshness and revocation. |
@@ -628,7 +631,7 @@ GitHub Pagesへの配置も不要。具体的なURIを本文からコピーせ�
 
 専用schemeは逆domainのwin.9renpoto namespaceを使う。これらは公式配置の割当値であり、
 forkや別のセルフホストへ強制しない。既存の配布bundle ID・履歴保存identityは変更しない。
-DNS、Worker custom domain、TLS、GitHub App登録と疎通の確認は#194で実施する。
+DNS、Worker custom domain、TLS、GitHub App登録と疎通の確認は#279で実施する。
 このADRの記載だけで配置・到達確認済みとは扱わない。
 
 
@@ -723,8 +726,8 @@ login前に検査する。これは互換性確認であり運用者への信頼
 非対応serverへ他接続先の資格情報を送らない。
 
 上記方針と以下のAPI・処理時間・回復手順を含む全体契約は合意済み。
-origin値は配置運用者が選び、共通hostnameは要求しない。#194でdeploy template・origin設定・
-GitHub登録を検証し、完了まで実provider通信を有効にしない。
+origin値は配置運用者が選び、共通hostnameは要求しない。#194でWorker基盤とdeploy templateを整備し、
+公式domain配置・HTTPS受け入れ・GitHub App登録の確認は#279で実施する。完了まで実provider通信を有効にしない。
 
 ### browser関連付けと期限
 
