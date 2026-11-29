@@ -91,8 +91,14 @@ fn deployment_migrations_preserve_existing_data_on_repeated_setup() {
     )
     .unwrap();
     run(&["d1", "migrations", "apply", "AUTH_DB"]);
+    fs::copy(
+        support::root().join("apps/server/migrations/0005_auth_handoffs.sql"),
+        migrations.join("0005_auth_handoffs.sql"),
+    )
+    .unwrap();
+    run(&["d1", "migrations", "apply", "AUTH_DB"]);
     fs::write(
-        migrations.join("0005_synthetic.sql"),
+        migrations.join("0006_synthetic.sql"),
         "CREATE INDEX synthetic_value ON synthetic_records(value);",
     )
     .unwrap();
@@ -112,7 +118,8 @@ fn deployment_migrations_preserve_existing_data_on_repeated_setup() {
         "execute",
         "AUTH_DB",
         "--command",
-        "SELECT subject, auth_accounts.id AS account_id, auth_sessions.id AS session_id \
+        "SELECT subject, auth_accounts.id AS account_id, auth_sessions.id AS session_id, \
+         authorization_generation, attempt_creation_cutoff \
          FROM auth_identities JOIN auth_accounts ON auth_accounts.id = auth_identities.account_id \
          JOIN auth_sessions ON auth_sessions.account_id = auth_accounts.id;",
         "--json",
@@ -120,20 +127,22 @@ fn deployment_migrations_preserve_existing_data_on_repeated_setup() {
     .unwrap();
     assert_eq!(
         result[0]["results"],
-        json!([{"subject": "1001", "account_id": "retained-account", "session_id": "retained-session"}]),
+        json!([{"subject": "1001", "account_id": "retained-account", "session_id": "retained-session",
+                "authorization_generation": 0, "attempt_creation_cutoff": 0}]),
     );
     let result: serde_json::Value = serde_json::from_str(&run(&[
         "d1",
         "execute",
         "AUTH_DB",
         "--command",
-        "SELECT id, state, hard_expires_at_ms, oauth_state_digest FROM auth_attempts;",
+        "SELECT id, state, hard_expires_at_ms, oauth_state_digest, verified_account_id FROM auth_attempts;",
         "--json",
     ]))
     .unwrap();
     assert_eq!(
         result[0]["results"],
-        json!([{"id": "retained-attempt", "state": "created", "hard_expires_at_ms": 931000, "oauth_state_digest": null}]),
+        json!([{"id": "retained-attempt", "state": "created", "hard_expires_at_ms": 931000,
+                "oauth_state_digest": null, "verified_account_id": null}]),
     );
 }
 
@@ -238,6 +247,35 @@ fn auth_oauth_guards_browser_bootstrap_and_callback_admission() {
         &[
             include_str!("../migrations/0003_auth_attempts.sql"),
             include_str!("../migrations/0004_auth_oauth_correlation.sql"),
+        ],
+        |body| assert_eq!(body, serde_json::json!({"verified": true})),
+    );
+}
+
+#[test]
+#[ignore = "requires Docker; run explicitly with coverage in CI"]
+fn auth_oauth_publication_and_confirmation_are_guarded() {
+    let sql = serde_json::json!({
+        "cancel": include_str!("../src/oauth/cancel.sql"),
+        "reserve": include_str!("../src/oauth/reserve_publication.sql"),
+        "account": include_str!("../src/oauth/publish_account.sql"),
+        "identity": include_str!("../src/oauth/publish_identity.sql"),
+        "publish": include_str!("../src/oauth/publish_handoff.sql"),
+        "confirm": include_str!("../src/oauth/confirm_handoff.sql"),
+    });
+    let scenario = format!(
+        "const sql = {sql};\n{}",
+        include_str!("fixtures/auth_publication.mjs")
+    );
+    support::run_d1_fixture(
+        "auth-publication-smoke",
+        &scenario,
+        &[
+            include_str!("../migrations/0001_auth_identity.sql"),
+            include_str!("../migrations/0002_auth_sessions.sql"),
+            include_str!("../migrations/0003_auth_attempts.sql"),
+            include_str!("../migrations/0004_auth_oauth_correlation.sql"),
+            include_str!("../migrations/0005_auth_handoffs.sql"),
         ],
         |body| assert_eq!(body, serde_json::json!({"verified": true})),
     );
