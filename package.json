@@ -8,7 +8,7 @@
     "deploy:dry-run": "wrangler deploy --dry-run --outdir target/cloudflare-package"
   },
   "devDependencies": {
-    "wrangler": "4.156.0"
+    "wrangler": "4.167.0"
   },
   "cloudflare": {
     "bindings": {
