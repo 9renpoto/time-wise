@@ -3,6 +3,10 @@ use worker::{
     Error, Result,
 };
 
+mod publication;
+
+pub use publication::{HandoffConfirmation, Publication, VerifiedPublication};
+
 /// Parameters produced by the browser bootstrap flow before consuming the launch ticket.
 pub struct BrowserBinding<'a> {
     pub state_digest: &'a [u8; 32],
@@ -26,7 +30,7 @@ pub enum ProviderCompletion {
     Denied,
 }
 
-/// Primary D1 access for OAuth attempt admission and cleanup.
+/// Primary D1 access for OAuth attempt transitions.
 pub struct OAuthAttempts<'a> {
     db: &'a D1Database,
     generation: &'a str,
