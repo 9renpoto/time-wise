@@ -12,14 +12,11 @@ if ! command -v rustup >/dev/null 2>&1; then
     rm -f "$installer"
     trap - EXIT HUP INT TERM
 fi
-channel=$(sed -n 's/^channel = "\([^"]*\)"/\1/p' rust-toolchain.toml)
-[ -n "$channel" ] || { echo 'Missing pinned Rust channel' >&2; exit 1; }
+root=$PWD
+. ./apps/server/scripts/pinned-rust.sh
 if ! rustup which --toolchain "$channel" rustc >/dev/null 2>&1; then
     rustup toolchain install "$channel" --profile minimal --no-self-update
 fi
 rustup target add --toolchain "$channel" wasm32-unknown-unknown
-RUSTC=$(rustup which --toolchain "$channel" rustc)
-RUSTDOC=$(rustup which --toolchain "$channel" rustdoc)
-PATH="$(dirname "$RUSTC"):$PATH"
-export RUSTC RUSTDOC PATH
+use_pinned_rust
 exec "$@"
