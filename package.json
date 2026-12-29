@@ -11,8 +11,10 @@
     "deploy": "cf build && sh apps/server/scripts/with-rust.sh cargo run --quiet --locked -p time-wise-server --example deployment -- deploy"
   },
   "devDependencies": {
+    "@cloudflare/build-output-utils": "1.0.5",
     "@cloudflare/vite-plugin": "2.2.3",
     "cf": "1.4.0",
+    "miniflare": "5.20261217.1",
     "vite": "8.4.6"
   }
 }

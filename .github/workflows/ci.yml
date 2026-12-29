@@ -120,6 +120,7 @@ jobs:
           npm ci
           npx cf build
           npx cf deploy --prebuilt --dry-run
+          node --test --test-timeout=30000 apps/server/tests/prebuilt.mjs
 
       - name: Run runtime and local D1 smoke tests with coverage
         env:
