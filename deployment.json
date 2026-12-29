@@ -1,0 +1,7 @@
+{
+  "name": "time-wise-auth",
+  "compatibilityDate": "2026-10-29",
+  "AUTH_ORIGIN": "https://auth.example.com",
+  "CLIENT_PROFILE_IDS": "[\"official-release-v1\"]",
+  "AUTH_DB": null
+}

@@ -6,30 +6,16 @@ use time_wise_server::Configuration;
 
 const MIGRATIONS: &str = "apps/server/migrations";
 
-fn validate(value: &Value, deployment: bool) -> Result<(), String> {
-    let string = |value: &Value| {
-        value
-            .as_str()
-            .map(str::to_owned)
-            .ok_or("missing configuration".to_owned())
-    };
+fn validate(value: &Value) -> Result<(), String> {
     Configuration::parse(
-        &string(&value["vars"]["AUTH_ORIGIN"])?,
-        &string(&value["vars"]["CLIENT_PROFILE_IDS"])?,
+        value["AUTH_ORIGIN"].as_str().ok_or("missing origin")?,
+        value["CLIENT_PROFILE_IDS"]
+            .as_str()
+            .ok_or("missing profiles")?,
     )
     .map_err(str::to_owned)?;
-    let databases = value["d1_databases"]
-        .as_array()
-        .ok_or("missing D1 binding")?;
-    if databases.len() != 1
-        || databases[0]["binding"] != "AUTH_DB"
-        || databases[0]["migrations_dir"] != MIGRATIONS
-        || string(&databases[0]["database_name"])?.is_empty()
-    {
-        return Err("expected one AUTH_DB binding and the repository migration directory".into());
-    }
-    if deployment {
-        let id = string(&databases[0]["database_id"])?;
+    if value.get("AUTH_DB") != Some(&Value::Null) {
+        let id = value["AUTH_DB"].as_str().ok_or("missing AUTH_DB")?;
         if id.len() != 36
             || id.bytes().enumerate().any(|(i, c)| {
                 if [8, 13, 18, 23].contains(&i) {
@@ -40,20 +26,41 @@ fn validate(value: &Value, deployment: bool) -> Result<(), String> {
             })
             || id == "00000000-0000-0000-0000-000000000000"
         {
-            return Err("provision D1 and set database_id before deployment".into());
+            return Err("invalid AUTH_DB UUID".into());
         }
     }
     Ok(())
 }
 
 fn execute(
-    has_migrations: bool,
+    config: &Value,
+    confirmed_id: &str,
+    output: Option<&Value>,
     mut run: impl FnMut(&[&str]) -> Result<(), String>,
 ) -> Result<(), String> {
-    if has_migrations {
-        run(&["d1", "migrations", "apply", "AUTH_DB", "--remote"])?;
+    validate(config)?;
+    if config["AUTH_DB"] != confirmed_id {
+        return Err(
+            "confirm the existing AUTH_DB UUID in deployment.json and on the command line".into(),
+        );
     }
-    run(&["deploy"])
+    if let Some(worker) = output {
+        if worker["name"] != config["name"] || worker["env"]["AUTH_DB"]["id"] != confirmed_id {
+            return Err("built Worker or AUTH_DB differs from deployment.json".into());
+        }
+    }
+    run(&[
+        "d1",
+        "migrations",
+        "apply",
+        confirmed_id,
+        "--dir",
+        MIGRATIONS,
+    ])?;
+    if output.is_some() {
+        run(&["deploy", "--prebuilt"])?;
+    }
+    Ok(())
 }
 
 fn has_migrations(directory: &Path) -> Result<bool, String> {
@@ -78,38 +85,39 @@ fn has_migrations(directory: &Path) -> Result<bool, String> {
     Ok(found)
 }
 
+fn read_json(path: &str) -> Result<Value, String> {
+    serde_json::from_slice(&fs::read(path).map_err(|_| format!("cannot read {path}"))?)
+        .map_err(|_| format!("invalid JSON in {path}"))
+}
+
 fn main() -> Result<(), String> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    let deployment = match args.as_slice() {
-        [command] if command == "check" => false,
-        [command] if command == "deploy" => true,
-        _ => return Err("usage: deployment check|deploy (run from repository root)".into()),
-    };
-    let config: Value = serde_json::from_slice(
-        &fs::read("wrangler.json").map_err(|_| "cannot read wrangler.json")?,
-    )
-    .map_err(|_| "wrangler.json must contain valid JSON")?;
-    validate(&config, deployment)?;
-    let migrations = has_migrations(Path::new(MIGRATIONS))?;
-    if !deployment {
-        println!("Deployment template valid; authentication remains disabled. D1 provisioning is checked on deploy.");
-        return Ok(());
+    let config = read_json("deployment.json")?;
+    validate(&config)?;
+    if !has_migrations(Path::new(MIGRATIONS))? {
+        return Err("missing authentication schema".into());
     }
-    execute(migrations, |args| {
-        let executable = Path::new("node_modules/wrangler/bin/wrangler.js")
-            .canonicalize()
-            .map_err(|_| "run npm ci before deployment")?;
-        // Node executes the locked local CLI on Unix and Windows alike.
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let (id, output) = match args.as_slice() {
+        [command] if command == "check" => return Ok(()),
+        [command, id] if command == "migrate" => (id, None),
+        [command, id] if command == "deploy" => (
+            id,
+            Some(read_json(
+                ".cloudflare/output/v1/workers/default/worker.config.json",
+            )?),
+        ),
+        _ => return Err("usage: deployment check | migrate UUID | deploy UUID".into()),
+    };
+    execute(&config, id, output.as_ref(), |args| {
         let status = Command::new("node")
-            .arg(executable)
+            .arg("node_modules/cf/bin/cf")
             .args(args)
-            .args(["--config", "wrangler.json"])
             .status()
-            .map_err(|_| "could not start Wrangler")?;
+            .map_err(|_| "could not start cf")?;
         if status.success() {
             Ok(())
         } else {
-            Err("Wrangler failed; deployment stopped".into())
+            Err("cf failed; deployment stopped".into())
         }
     })
 }
@@ -118,95 +126,58 @@ fn main() -> Result<(), String> {
 mod tests {
     use super::*;
     use serde_json::json;
+    const ID: &str = "11111111-2222-4333-8444-555555555555";
 
-    fn configuration() -> serde_json::Value {
-        json!({
-            "name": "synthetic-auth",
-            "vars": {"AUTH_ORIGIN": "https://auth.example.com", "CLIENT_PROFILE_IDS": "[\"fork-v1\"]"},
-            "d1_databases": [{"binding": "AUTH_DB", "database_name": "synthetic-auth", "database_id": "11111111-2222-3333-4444-555555555555", "migrations_dir": "apps/server/migrations"}]
-        })
+    fn configuration() -> Value {
+        json!({"name":"synthetic-auth","AUTH_ORIGIN":"https://auth.example.com","CLIENT_PROFILE_IDS":"[\"fork-v1\"]","AUTH_DB":ID})
     }
 
     #[test]
-    fn rejects_invalid_configuration_before_any_command() {
-        for value in [
-            {
-                let mut v = configuration();
-                v["vars"]["AUTH_ORIGIN"] = json!("http://example.com");
-                v
-            },
-            {
-                let mut v = configuration();
-                v["vars"]["CLIENT_PROFILE_IDS"] = json!("[]");
-                v
-            },
-            {
-                let mut v = configuration();
-                v["d1_databases"][0]["binding"] = json!("OTHER_DB");
-                v
-            },
-            {
-                let mut v = configuration();
-                v["d1_databases"][0]["migrations_dir"] = json!("../outside");
-                v
-            },
+    fn invalid_settings_and_unconfirmed_targets_stop_before_migration() {
+        for (key, value) in [
+            ("AUTH_ORIGIN", "http://example.com"),
+            ("CLIENT_PROFILE_IDS", "[]"),
+            ("AUTH_DB", "not-an-id"),
+            ("AUTH_DB", "00000000-0000-0000-0000-000000000000"),
         ] {
-            assert!(validate(&value, true).is_err());
+            let mut config = configuration();
+            config[key] = json!(value);
+            assert!(validate(&config).is_err());
         }
+        let mut template = configuration();
+        template["AUTH_DB"] = Value::Null;
+        validate(&template).unwrap();
+        assert!(execute(&template, ID, None, |_| panic!()).is_err());
+        assert!(execute(&configuration(), "other", None, |_| panic!()).is_err());
+        let wrong = json!({"name":"synthetic-auth","env":{"AUTH_DB":{"id":"other"}}});
+        assert!(execute(&configuration(), ID, Some(&wrong), |_| panic!()).is_err());
     }
 
     #[test]
-    fn template_can_be_checked_but_cannot_deploy_without_provisioned_database() {
-        for id in ["", "00000000-0000-0000-0000-000000000000", "not-an-id"] {
-            let mut v = configuration();
-            v["d1_databases"][0]["database_id"] = json!(id);
-            assert!(validate(&v, false).is_ok());
-            assert!(validate(&v, true).is_err());
-        }
-    }
-
-    #[test]
-    fn repeated_deployment_uses_binding_migrations_then_deploy_without_reset() {
-        let mut calls = Vec::new();
-        for _ in 0..2 {
-            execute(true, |args| {
-                calls.push(args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>());
+    fn only_successful_manual_update_deploys_after_migration() {
+        let worker = json!({"name":"synthetic-auth","env":{"AUTH_DB":{"id":ID}}});
+        for output in [None, Some(&worker)] {
+            let mut calls = Vec::new();
+            execute(&configuration(), ID, output, |args| {
+                calls.push(args.join(" "));
                 Ok(())
             })
             .unwrap();
+            assert_eq!(
+                calls[0],
+                format!("d1 migrations apply {ID} --dir {MIGRATIONS}")
+            );
+            if output.is_some() {
+                assert_eq!(calls[1..], ["deploy --prebuilt"]);
+            } else {
+                assert_eq!(calls.len(), 1);
+            }
         }
-        assert_eq!(
-            calls,
-            vec![
-                vec!["d1", "migrations", "apply", "AUTH_DB", "--remote"],
-                vec!["deploy"],
-                vec!["d1", "migrations", "apply", "AUTH_DB", "--remote"],
-                vec!["deploy"],
-            ]
-        );
-    }
-
-    #[test]
-    fn migration_failure_prevents_worker_deployment() {
-        let mut calls = Vec::new();
-        let result = execute(true, |args| {
-            calls.push(args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>());
-            Err("migration failed".into())
-        });
-        assert!(result.is_err());
-        assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0][0], "d1");
-    }
-
-    #[test]
-    fn empty_migration_directory_deploys_without_inventing_schema() {
-        let mut calls = Vec::new();
-        execute(false, |args| {
-            calls.push(args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>());
-            Ok(())
+        assert!(execute(&configuration(), ID, Some(&worker), |args| {
+            assert_eq!(args[0], "d1");
+            Err("failed migration".into())
         })
-        .unwrap();
-        assert_eq!(calls, vec![vec!["deploy"]]);
+        .is_err());
     }
 
     #[test]

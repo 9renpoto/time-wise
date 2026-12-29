@@ -5,7 +5,6 @@ mod support;
 #[test]
 #[ignore = "requires npm ci and Node; local D1 only, no Cloudflare credentials"]
 fn deployment_migrations_preserve_existing_data_on_repeated_setup() {
-    use serde_json::json;
     use std::{fs, process::Command, time::Duration};
     let project = tempfile::tempdir().unwrap();
     let migrations = project.path().join("migrations");
@@ -15,135 +14,71 @@ fn deployment_migrations_preserve_existing_data_on_repeated_setup() {
         "CREATE TABLE synthetic_records (id INTEGER PRIMARY KEY, value TEXT NOT NULL);",
     )
     .unwrap();
-    fs::write(
-        project.path().join("wrangler.json"),
-        json!({
-            "name":"synthetic-deployment-check", "compatibility_date":"2026-10-29",
-            "d1_databases":[{"binding":"AUTH_DB", "database_name":"operator-selected-name", "database_id":"11111111-2222-3333-4444-555555555555", "migrations_dir":"migrations"}]
-        }).to_string(),
-    ).unwrap();
-    let run = |arguments: &[&str]| {
+    let apply = || {
         support::run(
             Command::new("node")
-                .arg(support::root().join("node_modules/wrangler/bin/wrangler.js"))
-                .args(arguments)
-                .args(["--local", "--config", "wrangler.json"])
+                .arg(support::root().join("node_modules/cf/bin/cf"))
+                .args([
+                    "d1",
+                    "migrations",
+                    "apply",
+                    "11111111-2222-4333-8444-555555555555",
+                    "--local",
+                    "--persist-to",
+                    "state",
+                    "--dir",
+                    "migrations",
+                ])
                 .current_dir(project.path())
-                .env("WRANGLER_SEND_METRICS", "false")
                 .env("CI", "true"),
-            Duration::from_secs(60),
+            Duration::from_secs(90),
         )
-        .unwrap()
     };
-    run(&["d1", "migrations", "apply", "AUTH_DB"]);
-    run(&[
-        "d1",
-        "execute",
-        "AUTH_DB",
-        "--command",
-        "INSERT INTO synthetic_records VALUES (1, 'retained');",
-    ]);
-    fs::copy(
-        support::root().join("apps/server/migrations/0001_auth_identity.sql"),
-        migrations.join("0001_auth_identity.sql"),
-    )
-    .unwrap();
-    run(&["d1", "migrations", "apply", "AUTH_DB"]);
-    run(&[
-        "d1",
-        "execute",
-        "AUTH_DB",
-        "--command",
-        "INSERT INTO auth_accounts VALUES ('retained-account'); \
-         INSERT INTO auth_identities VALUES ('github', '1001', 'retained-account');",
-    ]);
-    fs::copy(
-        support::root().join("apps/server/migrations/0002_auth_sessions.sql"),
-        migrations.join("0002_auth_sessions.sql"),
-    )
-    .unwrap();
-    run(&["d1", "migrations", "apply", "AUTH_DB"]);
-    run(&[
-        "d1",
-        "execute",
-        "AUTH_DB",
-        "--command",
-        "INSERT INTO auth_sessions (id, account_id, generation, provider_verified_at_ms, issued_at_ms, idle_expires_at_ms, absolute_expires_at_ms) \
-         VALUES ('retained-session', 'retained-account', 'generation-1', 1000, 2000, 604802000, 2592001000);",
-    ]);
-    fs::copy(
-        support::root().join("apps/server/migrations/0003_auth_attempts.sql"),
-        migrations.join("0003_auth_attempts.sql"),
-    )
-    .unwrap();
-    run(&["d1", "migrations", "apply", "AUTH_DB"]);
-    run(&[
-        "d1",
-        "execute",
-        "AUTH_DB",
-        "--command",
-        "INSERT INTO auth_attempts (id, generation, client_profile_id, purpose, comparison_code, claim_challenge_digest, launch_ticket_digest, created_at_ms) \
-         VALUES ('retained-attempt', 'generation-1', 'synthetic-profile', 'login', 'ABCDE01234', zeroblob(32), zeroblob(32), 1000);",
-    ]);
-    fs::copy(
-        support::root().join("apps/server/migrations/0004_auth_oauth_correlation.sql"),
-        migrations.join("0004_auth_oauth_correlation.sql"),
-    )
-    .unwrap();
-    run(&["d1", "migrations", "apply", "AUTH_DB"]);
-    fs::copy(
-        support::root().join("apps/server/migrations/0005_auth_handoffs.sql"),
-        migrations.join("0005_auth_handoffs.sql"),
-    )
-    .unwrap();
-    run(&["d1", "migrations", "apply", "AUTH_DB"]);
+    // Seed rows between schema changes. cf d1 query has no local equivalent.
     fs::write(
-        migrations.join("0006_synthetic.sql"),
-        "CREATE INDEX synthetic_value ON synthetic_records(value);",
+        migrations.join("0000_test.sql"),
+        "INSERT INTO synthetic_records VALUES (1, 'retained');",
     )
     .unwrap();
-    run(&["d1", "migrations", "apply", "AUTH_DB"]);
-    let result: serde_json::Value = serde_json::from_str(&run(&[
-        "d1",
-        "execute",
-        "AUTH_DB",
-        "--command",
-        "SELECT value FROM synthetic_records WHERE id=1;",
-        "--json",
-    ]))
+    for entry in fs::read_dir(support::root().join("apps/server/migrations")).unwrap() {
+        let entry = entry.unwrap();
+        if entry.path().extension().is_some_and(|ext| ext == "sql") {
+            fs::copy(entry.path(), migrations.join(entry.file_name())).unwrap();
+        }
+    }
+    fs::write(
+        migrations.join("0001_test.sql"),
+        "
+        INSERT INTO auth_accounts VALUES ('retained-account');
+        INSERT INTO auth_identities VALUES ('github', '1001', 'retained-account');
+    ",
+    )
     .unwrap();
-    assert_eq!(result[0]["results"], json!([{"value":"retained"}]));
-    let result: serde_json::Value = serde_json::from_str(&run(&[
-        "d1",
-        "execute",
-        "AUTH_DB",
-        "--command",
-        "SELECT subject, auth_accounts.id AS account_id, auth_sessions.id AS session_id, \
-         authorization_generation, attempt_creation_cutoff \
-         FROM auth_identities JOIN auth_accounts ON auth_accounts.id = auth_identities.account_id \
-         JOIN auth_sessions ON auth_sessions.account_id = auth_accounts.id;",
-        "--json",
-    ]))
-    .unwrap();
-    assert_eq!(
-        result[0]["results"],
-        json!([{"subject": "1001", "account_id": "retained-account", "session_id": "retained-session",
-                "authorization_generation": 0, "attempt_creation_cutoff": 0}]),
-    );
-    let result: serde_json::Value = serde_json::from_str(&run(&[
-        "d1",
-        "execute",
-        "AUTH_DB",
-        "--command",
-        "SELECT id, state, hard_expires_at_ms, oauth_state_digest, verified_account_id FROM auth_attempts;",
-        "--json",
-    ]))
-    .unwrap();
-    assert_eq!(
-        result[0]["results"],
-        json!([{"id": "retained-attempt", "state": "created", "hard_expires_at_ms": 931000,
-                "oauth_state_digest": null, "verified_account_id": null}]),
-    );
+    fs::write(migrations.join("0002_test.sql"), "
+        INSERT INTO auth_sessions (id, account_id, generation, provider_verified_at_ms, issued_at_ms, idle_expires_at_ms, absolute_expires_at_ms)
+        VALUES ('retained-session', 'retained-account', 'generation-1', 1000, 2000, 604802000, 2592001000);
+    ").unwrap();
+    fs::write(migrations.join("0003_test.sql"), "
+        INSERT INTO auth_attempts (id, generation, client_profile_id, purpose, comparison_code, claim_challenge_digest, launch_ticket_digest, created_at_ms)
+        VALUES ('retained-attempt', 'generation-1', 'synthetic-profile', 'login', 'ABCDE01234', zeroblob(32), zeroblob(32), 1000);
+    ").unwrap();
+    apply().unwrap();
+    fs::write(migrations.join("9998_verify.sql"), "
+        CREATE TABLE assertions (ok INTEGER NOT NULL CHECK (ok = 1));
+        INSERT INTO assertions SELECT count(*) FROM synthetic_records WHERE id=1 AND value='retained';
+        INSERT INTO assertions SELECT count(*) FROM auth_identities
+            JOIN auth_accounts ON auth_accounts.id = auth_identities.account_id
+            JOIN auth_sessions ON auth_sessions.account_id = auth_accounts.id
+            WHERE subject='1001' AND auth_accounts.id='retained-account' AND auth_sessions.id='retained-session'
+            AND authorization_generation=0 AND attempt_creation_cutoff=0;
+        INSERT INTO assertions SELECT count(*) FROM auth_attempts
+            WHERE id='retained-attempt' AND state='created' AND hard_expires_at_ms=931000
+            AND oauth_state_digest IS NULL AND verified_account_id IS NULL;
+    ").unwrap();
+    apply().unwrap();
+    apply().unwrap();
+    fs::write(migrations.join("9999_invalid.sql"), "INVALID SQL;").unwrap();
+    assert!(apply().unwrap_err().contains("SQLITE_ERROR"));
 }
 
 #[test]
@@ -330,11 +265,16 @@ fn worker_discovery_and_fail_closed_routes() {
             &format!("build/{file}"),
         );
     }
-    let mut config: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(support::root().join("apps/server/wrangler.jsonc")).unwrap(),
-    )
-    .unwrap();
-    config.as_object_mut().unwrap().remove("build");
+    let mut config = json!({
+        "name": "time-wise-server-local",
+        "main": "build/index.js",
+        "no_bundle": true,
+        "compatibility_date": support::compatibility_date(),
+        "vars": {
+            "AUTH_ORIGIN": "https://auth.example.com",
+            "CLIENT_PROFILE_IDS": "[\"official-development-v1\"]"
+        }
+    });
     sandbox.configure(&config);
     let base = sandbox.start();
     sandbox.wait(&base, "/v1/auth/config", |status, _| status == 200);

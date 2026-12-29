@@ -14,7 +14,7 @@ in source or build output.
 ## Decision
 
 Use Cloudflare's `workers-rs` SDK (`worker`) and `worker-build` to produce the
-JavaScript entry point and Wasm artifact. Use Wrangler for Cloudflare packaging
+JavaScript entry point and Wasm artifact. Use `cf` with Vite for Cloudflare packaging
 and deployment, and run the generated entry point under celld for local smoke
 tests. Keep domain/configuration logic independent of Worker bindings so native
 Rust unit tests can cover invalid configuration and protocol responses.
@@ -50,7 +50,7 @@ owns actual DNS/TLS/HTTPS acceptance. Local success does not complete them.
 ## 背景と決定
 
 Rust Cloudflare Workerは合意済みだが、予約済みserver packageはSDK・build方式を未選定。
-workers-rsのworker SDKとworker-buildでJS entry/Wasmを生成し、Wranglerで配置、celldでローカル検証する。
+workers-rsのworker SDKとworker-buildでJS entry/Wasmを生成し、Viteと`cf`で配置、celldでローカル検証する。
 設定・protocolのロジックはbindingから分け、native Rustの単体テストで検証する。
 基盤に別HTTP frameworkを追加せず、provider・保存・sessionは既存実装issueへ分離する。
 基盤作業中に実認証を有効化しない。手書きJS glueという追加境界を持つ代替よりSDKを推奨する。
