@@ -59,29 +59,38 @@ test("release tags must match all version sources", (t) => {
   );
 });
 
-test("cask checksums and URLs use each architecture's exact release asset", (t) => {
+const arm = "Time Wise_0.2.0_aarch64.dmg";
+const intel = "Time Wise_0.2.0_x64.dmg";
+
+test("cask restricts the checksummed release DMG to Apple Silicon", (t) => {
   const directory = fixture(t);
-  for (const arch of ["aarch64", "x64"]) {
-    writeFileSync(join(directory, `Time Wise_0.2.0_${arch}.dmg`), arch);
-  }
+  writeFileSync(join(directory, arm), "arm");
   const result = run(caskScript, ["v0.2.0", directory]);
   assert.equal(result.status, 0, result.stderr);
-  for (const arch of ["aarch64", "x64"]) {
-    assert.ok(
-      result.stdout.includes(createHash("sha256").update(arch).digest("hex")),
-    );
-    assert.ok(result.stdout.includes(`Time%20Wise_0.2.0_${arch}.dmg`));
-  }
+  const digest = createHash("sha256").update("arm").digest("hex");
+  assert.ok(result.stdout.includes(`sha256 "${digest}"`));
+  assert.ok(
+    result.stdout.includes(
+      'url "https://github.com/9renpoto/time-wise/releases/download/v#{version}/Time%20Wise_0.2.0_aarch64.dmg"',
+    ),
+  );
+  assert.match(result.stdout, /^  depends_on arch: :arm64$/m);
+  assert.doesNotMatch(result.stdout, /intel|x64|:no_check/);
   assert.ok(result.stdout.includes('app "Time Wise.app"'));
-  assert.ok(!result.stdout.includes(":no_check"));
 });
 
-test("missing, duplicate, or wrong-version DMGs prevent cask publication", (t) => {
-  const directory = fixture(t);
-  writeFileSync(join(directory, "Time Wise_0.2.0_aarch64.dmg"), "arm");
-  assert.notEqual(run(caskScript, ["v0.2.0", directory]).status, 0);
-  writeFileSync(join(directory, "Time Wise_0.2.0_x64.dmg"), "intel");
-  assert.notEqual(run(caskScript, ["v0.3.0", directory]).status, 0);
-  writeFileSync(join(directory, "Other_0.2.0_x64.dmg"), "duplicate");
-  assert.notEqual(run(caskScript, ["v0.2.0", directory]).status, 0);
-});
+for (const [scenario, files] of [
+  ["missing", []],
+  ["duplicate", [arm, "Other_0.2.0_aarch64.dmg"]],
+  ["wrong version", ["Time Wise_0.3.0_aarch64.dmg"]],
+  ["Intel only", [intel]],
+  ["mixed architectures", [arm, intel]],
+]) {
+  test(`cask rejects invalid DMGs: ${scenario}`, (t) => {
+    const directory = fixture(t);
+    for (const file of files) writeFileSync(join(directory, file), "fixture");
+    const result = run(caskScript, ["v0.2.0", directory]);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+  });
+}

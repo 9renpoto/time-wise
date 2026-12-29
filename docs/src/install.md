@@ -4,7 +4,8 @@
 
 ## macOS: Homebrew を使う
 
-最初の安定版リリースと tap の設定が完了した後は、Intel / Apple Silicon の両方で次のコマンドを使えます。
+DMG と Cask は Apple Silicon 専用です。Intel Mac には対応していません。
+最初の安定版リリースと tap の設定が完了した後に次のコマンドを実行します。
 
 ```bash
 brew tap 9renpoto/tap
