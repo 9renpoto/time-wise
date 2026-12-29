@@ -4,7 +4,8 @@
 
 ## macOS: Homebrew
 
-After the first stable release and tap setup, both Intel and Apple Silicon Macs can use:
+The DMG and cask require Apple Silicon. Intel Macs are unsupported.
+After the first stable release and tap setup, run:
 
 ```bash
 brew tap 9renpoto/tap

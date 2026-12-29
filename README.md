@@ -12,8 +12,16 @@ names, browsing URLs, or browser tabs. Usage history remains on the computer and
 can be deleted from the app.
 
 Windows and macOS packages are built from version tags and published through
-GitHub Releases. macOS releases also generate a Homebrew cask for Intel and
-Apple Silicon Macs.
+GitHub Releases. The macOS DMG and Homebrew cask support Apple Silicon only.
+Intel Macs are unsupported. See [ADR 0012](docs/adr/0012-apple-silicon-distribution.md).
+
+<details>
+<summary>日本語</summary>
+
+macOS 版の DMG と Homebrew Cask は Apple Silicon 専用です。Intel Mac には対応していません。
+
+</details>
+
 Linux is not a supported product target.
 
 ## Table of Contents
@@ -38,7 +46,7 @@ computer is asleep, and stores history in an on-device SQLite database.
 
 ## Install
 
-After the first stable release and tap setup, install on macOS with:
+After the first stable release and tap setup, install on an Apple Silicon Mac with:
 
 ```bash
 brew tap 9renpoto/tap

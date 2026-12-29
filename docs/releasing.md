@@ -1,14 +1,14 @@
 # Tag-based releases
 
 Release tags are the publication boundary. Pushing `vMAJOR.MINOR.PATCH` builds
-Windows installers and macOS DMGs for Apple Silicon and Intel. Tags must match
+Windows installers and one macOS DMG for Apple Silicon. Tags must match
 the versions in `Cargo.toml`, `Cargo.lock`, and the Tauri configuration. A
 prerelease tag such as `v0.2.0-rc.1` publishes a GitHub prerelease and does not
 update the stable Homebrew cask. Linux installers are not distributed.
 
 ## One-time Homebrew setup
 
-1. Create a public `9renpoto/homebrew-tap` repository with an initial commit on
+1. Confirm the existing public `9renpoto/homebrew-tap` repository has an initial commit on
    its default branch. Homebrew calls this tap `9renpoto/tap`.
 2. Create a fine-grained personal access token scoped to that repository with
    **Contents: read and write** permission. Add it to this application's Actions
@@ -19,8 +19,10 @@ update the stable Homebrew cask. Linux installers are not distributed.
    commands. Branch protection must permit the automation's cask commit.
 
 The workflow updates `Casks/time-wise.rb` on the tap's default branch after a
-stable release is published. It selects the matching DMG for each architecture
-and records its SHA-256. The generated cask is also attached to GitHub Releases.
+stable release is published. The generator requires exactly one DMG ending in
+`_<version>_aarch64.dmg` and records its SHA-256 and `depends_on arch: :arm64`.
+Intel Macs are unsupported ([ADR 0012](adr/0012-apple-silicon-distribution.md)).
+The generated cask is also attached to GitHub Releases.
 The first successful stable release creates the cask; installation is available
 only once that update completes.
 
@@ -61,22 +63,36 @@ git push origin v0.2.0
 ```
 
 The **Release** workflow validates versions, creates a draft with generated
-release notes, uploads all three platform builds, generates the cask, and
+release notes, uploads both platform builds, generates the cask, and
 publishes only after all builds succeed. Stable releases become the latest
 release. Prereleases do not. Release runs are serialized to prevent simultaneous
 tap updates.
 
 ## Verify or recover
 
-Check that the release contains Windows `.exe` and `.msi` installers, both
-architecture-specific `.dmg` files, and `time-wise.rb`. Check the Homebrew job
-and the cask commit in the tap, then verify installation on a Mac:
+Check that the release contains Windows `.exe` and `.msi` installers, one
+Apple Silicon `.dmg`, and `time-wise.rb`. Check the Homebrew job
+and the cask commit in the tap, then verify installation on a physical Apple Silicon Mac:
 
 ```bash
 brew tap 9renpoto/tap
 brew update
 brew install --cask 9renpoto/tap/time-wise
 ```
+
+Compare `shasum -a 256` of the downloaded DMG with the cask checksum.
+Keep Gatekeeper at its defaults and record installation and first launch
+separately in #328, including any launch restriction.
+
+<details>
+<summary>日本語</summary>
+
+Windows 版に加え、macOS 版は Apple Silicon 専用の DMG を 1 個配布します。
+Intel Mac は対象外です。安定版で tap の更新を確認し、Cask のアーキテクチャ制限と
+配布 DMG の SHA-256 を照合します。署名と公証は保留中です。Gatekeeper は既定のまま、
+Apple Silicon 実機でのインストールと初回起動の結果を分け、制約も #328 に記録します。
+
+</details>
 
 If a build fails, the release stays in draft. Re-run the failed jobs, or run
 **Release** manually with the existing tag to retry a draft. An already

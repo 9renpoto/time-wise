@@ -48,9 +48,9 @@ A state in which the computer or relevant session is suspended. This period is e
 
 ## 正式対応 OS / Supported operating system
 
-リリース時に計測精度と主要機能を検証し、動作を保証する OS。v1 では Windows と macOS を正式対応 OS および配布対象とする。Linux は正式対応対象外とし、将来アダプターを追加できるアーキテクチャ境界だけを維持する。
+リリース時に計測精度と主要機能を検証し、動作を保証する OS。v1 では Windows と macOS（Apple Silicon のみ） を正式対応 OS および配布対象とする。Linux は正式対応対象外とし、将来アダプターを追加できるアーキテクチャ境界だけを維持する。
 
-An operating system on which measurement accuracy and primary features are validated for release. Windows and macOS are the supported and distributed platforms for v1. Linux is not officially supported and retains only an architectural boundary for a future adapter.
+An operating system on which measurement accuracy and primary features are validated for release. Windows and macOS on Apple Silicon are the supported and distributed platforms for v1. Linux is not officially supported and retains only an architectural boundary for a future adapter.
 
 ## アプリ / Application
 

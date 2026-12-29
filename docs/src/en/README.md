@@ -8,7 +8,7 @@ Usage history stays on this computer. Time Wise does not collect window titles, 
 
 ## Supported platforms
 
-- Windows and macOS are officially supported.
+- Windows and macOS on Apple Silicon are officially supported.
 - Linux is not currently supported.
 
 Start with [Install](install.md), then follow [Get started](getting-started.md) to complete setup.

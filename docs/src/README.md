@@ -8,7 +8,7 @@ Time Wise は、どのデスクトップアプリに時間を使ったかを記�
 
 ## 対応環境
 
-- Windows と macOS を正式にサポートします。
+- Windows と macOS（Apple Silicon のみ） を正式にサポートします。
 - Linux は現在サポート対象外です。
 
 まずは[インストール](install.md)し、[はじめに](getting-started.md)に沿って初期設定を行ってください。

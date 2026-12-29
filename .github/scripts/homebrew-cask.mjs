@@ -13,42 +13,25 @@ const repository = process.env.GH_REPO ?? "9renpoto/time-wise";
 if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
   throw new Error("Invalid GitHub repository");
 }
-const files = readdirSync(directory);
-const assets = ["aarch64", "x64"].map((arch) => {
-  const matches = files.filter((file) =>
-    file.endsWith(`_${version}_${arch}.dmg`),
-  );
-  if (matches.length !== 1) {
-    throw new Error(
-      `Expected one ${arch} DMG for ${version}, found ${matches.length}`,
-    );
-  }
-  const file = matches[0];
-  return {
-    file,
-    sha256: createHash("sha256")
-      .update(readFileSync(join(directory, file)))
-      .digest("hex"),
-  };
-});
+const dmgs = readdirSync(directory).filter((file) => file.endsWith(".dmg"));
+if (dmgs.length !== 1 || !dmgs[0].endsWith(`_${version}_aarch64.dmg`)) {
+  throw new Error(`Expected exactly one DMG ending in _${version}_aarch64.dmg`);
+}
+const [file] = dmgs;
+const sha256 = createHash("sha256")
+  .update(readFileSync(join(directory, file)))
+  .digest("hex");
 
 console.log(`cask "time-wise" do
   version "${version}"
+  sha256 "${sha256}"
 
-  on_arm do
-    sha256 "${assets[0].sha256}"
-    url "https://github.com/${repository}/releases/download/v#{version}/${encodeURIComponent(assets[0].file)}"
-  end
-
-  on_intel do
-    sha256 "${assets[1].sha256}"
-    url "https://github.com/${repository}/releases/download/v#{version}/${encodeURIComponent(assets[1].file)}"
-  end
-
+  url "https://github.com/${repository}/releases/download/v#{version}/${encodeURIComponent(file)}"
   name "Time Wise"
   desc "Track focused-application time and store usage history on your device"
   homepage "https://github.com/${repository}"
 
+  depends_on arch: :arm64
   depends_on :macos
 
   app "Time Wise.app"
