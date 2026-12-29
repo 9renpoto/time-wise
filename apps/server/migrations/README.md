@@ -12,10 +12,9 @@ the encrypted PKCE verifier, and the one-time callback marker.
 confirming the waiting handoff. Accounts start with authorization generation and
 attempt cutoff set to zero. Existing attempts have no published handoff.
 
-The deployment runner skips migration execution
-when there are no regular `.sql` files, and otherwise runs Wrangler migrations
-against the `AUTH_DB` binding before deploying the Worker. Wrangler records applied
-migrations; never edit an applied migration or reset an existing database to deploy.
+The button provisions an empty database. Follow the [setup guide](../../../docs/self-hosting.md)
+to apply migrations to the verified AUTH_DB UUID with cf. Preserve the existing
+d1_migrations history. Never edit applied SQL or reset a database to deploy.
 Review every new migration for compatibility with the currently deployed Worker.
 
 <details>
@@ -33,8 +32,8 @@ verifier、一回限りのコールバック受付マーカーを追加する。
 項目を追加する。既存アカウントの認可世代と試行の作成順カットオフは 0 で始まり、
 既存の試行には公開済みの引き渡しはない。
 
-配置ツールは通常の.sqlファイルがなければmigrationをskipし、あればAUTH_DB bindingへ
-Wrangler migrationを適用してからWorkerを配置する。適用履歴はWranglerが管理する。
+ボタンで作成した空のD1には[手順](../../../docs/self-hosting.md)に従い、AUTH_DBのUUIDを
+確認してcfでmigrationを適用する。既存のd1_migrations履歴を維持する。
 適用済みSQLの変更や配置目的のDBリセットは行わず、稼働中Workerとの互換性を確認する。
 
 </details>

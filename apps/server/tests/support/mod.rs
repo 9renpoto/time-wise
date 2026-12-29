@@ -64,6 +64,12 @@ pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+pub fn compatibility_date() -> Value {
+    let settings: Value =
+        serde_json::from_str(include_str!("../../../../deployment.json")).unwrap();
+    settings["compatibilityDate"].clone()
+}
+
 pub fn build(script: &str) {
     // Coverage belongs to this native harness, not the separately executed Wasm.
     run(
@@ -93,7 +99,7 @@ pub fn run_d1_fixture(name: &str, scenario: &str, migrations: &[&str], verify: i
         "name": name,
         "main": "worker.mjs",
         "no_bundle": true,
-        "compatibility_date": "2026-10-29",
+        "compatibility_date": compatibility_date(),
         "d1_databases": [{
             "binding": "AUTH_DB",
             "database_name": "synthetic-auth",

@@ -1,26 +1,18 @@
 {
   "name": "time-wise-worker-deployment",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build": "npm run check:deployment && sh apps/server/scripts/with-rust.sh sh apps/server/scripts/build.sh",
+    "build": "cf build",
     "check:deployment": "sh apps/server/scripts/with-rust.sh cargo run --quiet --locked -p time-wise-server --example deployment -- check",
-    "deploy": "sh apps/server/scripts/with-rust.sh cargo run --quiet --locked -p time-wise-server --example deployment -- deploy",
-    "deploy:dry-run": "wrangler deploy --dry-run --outdir target/cloudflare-package"
+    "build:worker": "npm run check:deployment && sh apps/server/scripts/with-rust.sh sh apps/server/scripts/build.sh",
+    "deploy:dry-run": "cf build && cf deploy --prebuilt --dry-run",
+    "db:migrate": "sh apps/server/scripts/with-rust.sh cargo run --quiet --locked -p time-wise-server --example deployment -- migrate",
+    "deploy": "cf build && sh apps/server/scripts/with-rust.sh cargo run --quiet --locked -p time-wise-server --example deployment -- deploy"
   },
   "devDependencies": {
-    "wrangler": "4.167.0"
-  },
-  "cloudflare": {
-    "bindings": {
-      "AUTH_ORIGIN": {
-        "description": "Your canonical HTTPS origin, without a path. Configure its domain before using discovery. Authentication is disabled in this foundation."
-      },
-      "CLIENT_PROFILE_IDS": {
-        "description": "JSON array of enabled desktop profile IDs. Use only profiles supported by your desktop build."
-      },
-      "AUTH_DB": {
-        "description": "Deployment-owned D1 database. Preserve this database and its ID on redeployment. Authentication schema is added separately."
-      }
-    }
+    "@cloudflare/vite-plugin": "2.2.3",
+    "cf": "1.4.0",
+    "vite": "8.4.6"
   }
 }

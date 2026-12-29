@@ -113,13 +113,13 @@ Deploy the authentication **foundation** to your own Cloudflare account:
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2F9renpoto%2Ftime-wise)
 
 Follow the [self-hosting guide](docs/self-hosting.md) for origin/profile settings,
-D1 setup and deployment checks. Authentication currently remains disabled; this
+the separate D1 initialization step and deployment checks. Authentication currently remains disabled; this
 button does not yet provide working GitHub login or desktop synchronization.
 
 <details>
 <summary>日本語</summary>
 
-認証基盤を自分のCloudflareへ配置できます。origin/profile・D1・検証は
+認証基盤を自分のCloudflareへ配置できます。origin/profile・別途必要なD1初期化・検証は
 [セルフホスト手順](docs/self-hosting.md)を参照してください。
 現時点では認証は無効で、GitHub loginやdesktop同期は利用できません。
 

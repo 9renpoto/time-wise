@@ -52,7 +52,7 @@ jobs:
                 verify=true
                 windows=true
                 ;;
-              apps/desktop/*|apps/server/*|tools/celld/*|compose.yaml|package.json|package-lock.json|wrangler.json)
+              apps/desktop/*|apps/server/*|tools/celld/*|compose.yaml|package.json|package-lock.json|cloudflare.config.ts|deployment.json|vite.config.mts)
                 verify=true
                 ;;
             esac
@@ -116,11 +116,10 @@ jobs:
         run: cargo nextest run --workspace
 
       - name: Verify Cloudflare deployment package without remote changes
-        env:
-          WRANGLER_SEND_METRICS: "false"
         run: |
           npm ci
-          npm run deploy:dry-run
+          npx cf build
+          npx cf deploy --prebuilt --dry-run
 
       - name: Run runtime and local D1 smoke tests with coverage
         env:

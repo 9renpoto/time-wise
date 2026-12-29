@@ -9,7 +9,7 @@ are unique ASCII letters/digits/dot/underscore/hyphen, 1–64 characters, at mos
 Invalid configuration returns a generic 503 without echoing values.
 
 All other authentication routes return 503. No provider requests, credentials,
-D1 writes or real login are implemented. The checked-in Wrangler configuration
+D1 writes or real login are implemented. The checked-in cf configuration
 uses synthetic values for local verification, not an official deployment.
 
 ## Local verification
@@ -28,7 +28,7 @@ installs the same worker-build version into ignored `target/worker-tools` when
 needed, and generates ignored JS/Wasm in
 `apps/server/build/`. The entry point is `build/index.js`; the SDK's
 `build/worker/shim.mjs` is a compatibility alias, not the direct bundle.
-`no_bundle` prevents a second bundling step in celld/Wrangler.
+`no_bundle` prevents a second bundling step in celld.
 Use Rustup proxies on PATH; the build script resolves the repository-pinned
 compiler explicitly. `WORKER_BUILD` may point to a matching-version tool in a
 custom directory. The smoke test builds the Worker, copies only its generated
@@ -53,7 +53,7 @@ AUTH_ORIGINとCLIENT_PROFILE_IDS（JSON配列）を設定する。originは正�
 user情報・path・query・fragment・parserが補正する別表記を拒否する。profileは一意の英数字・dot・
 underscore・hyphenから1〜64文字、最大16件。不正設定は値を表示せず503にする。
 他の認証経路は503のまま。provider通信・資格情報・D1書込み・実loginは未実装。
-Wrangler設定は合成値によるlocal検証専用で、公式配置ではない。
+cf設定の初期値はサンプルであり、公式配置ではない。
 
 build scriptがCargo.lockに従うWasm SDK版を解決し、同じworker-buildを必要ならtarget/worker-toolsへ自動導入する。
 workspace toolchainで単体/lint/Wasm/HTTPを検証する。
@@ -128,41 +128,18 @@ globalの別版へ暗黙fallbackしない。Dependabot PRの実生成とhosted C
 Run deployment commands from the repository root with Node.js 24 LTS, npm,
 curl and a native C build toolchain. On Debian/Ubuntu, install
 `build-essential pkg-config libssl-dev ca-certificates curl`. The bootstrap uses
-the pinned Rust toolchain; the local Wrangler CLI is declared in package.json
-and package-lock.json.
-
-```sh
-npm ci
-npm run check:deployment
-npm run deploy:dry-run
-```
-
-The check command accepts the unprovisioned template. The dry-run builds and
-packages the Worker without changing Cloudflare resources. Before actual deployment,
-change AUTH_ORIGIN to your own canonical HTTPS origin and CLIENT_PROFILE_IDS to
-the enabled desktop profile IDs (a JSON array) in the root wrangler.json.
-Authenticate with `npx wrangler login`. For a new installation only, run
-`npx wrangler d1 create time-wise-auth` and set the returned database_id on the
-AUTH_DB binding. For an existing installation, retain its database and ID.
-Then run `npm run deploy`.
-
-Actual deployment rejects an absent, malformed or template database ID. It applies
-regular SQL migrations through AUTH_DB before deploying, stops on failure, and
-skips an empty migration directory. It does not create/reset/delete databases.
-Authentication remains disabled; schema, provider credentials and activation checks
-belong to subsequent authentication implementation tasks.
+the pinned Rust toolchain. Run `npm ci`, `npm run check:deployment` and
+`npm run deploy:dry-run` for local checks. The Cloudflare Vite plugin packages
+the generated Worker during `cf build`. The button provisions D1 without
+applying SQL. Follow the [self-hosting guide](../../docs/self-hosting.md)
+to verify the bound UUID, initialize D1 and deploy updates safely.
 
 <details>
 <summary>日本語</summary>
 
-repository rootでNode.js 24 LTS・npm・curl・C build toolchainを用意する。
-Debian/Ubuntuではbuild-essential pkg-config libssl-dev ca-certificates curlを導入する。
-Rustは固定toolchainをbootstrapし、Wranglerはpackage.json/lockで宣言した版を使う。
-npm ci、npm run check:deployment、npm run deploy:dry-runで資格情報不要の検証ができる。
-実配置前にrootのwrangler.jsonで自分のHTTPS originとprofile ID配列を設定し、
-npx wrangler loginで認証する。新規環境だけD1をcreateし、AUTH_DBへ返されたIDを設定する。
-既存環境は既存DB/IDを維持し、npm run deployを実行する。
-実配置はtemplate ID等を拒否し、migration失敗で停止する。DB reset/delete/createは行わない。
-空のmigrationはskipし、認証は後続taskまで無効にする。
+ルートでNode.js 24 LTS、npm、curl、Cビルド環境とOpenSSL開発ヘッダーを用意する。
+固定Rustを使い、`npm ci`、`npm run check:deployment`、`npm run deploy:dry-run` でローカル検証する。
+`cf build` からVite経由でWorkerを生成する。ボタンはD1作成まででSQL適用は別途必要。
+UUIDの確認、初期化と更新は[セルフホスト手順](../../docs/self-hosting.md)に従う。
 
 </details>
