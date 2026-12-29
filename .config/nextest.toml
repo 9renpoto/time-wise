@@ -1,4 +1,0 @@
-[profile.ci.junit]
-path = "junit.xml"
-report-name = "rust-tests"
-report-skipped = "all"
