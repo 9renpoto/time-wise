@@ -1,0 +1,52 @@
+name: Verify Apple Silicon DMG
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/verify-macos.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain and Apple target
+        run: |
+          rustup show active-toolchain
+          rustup target add aarch64-apple-darwin
+      - name: Install trunk
+        uses: jetli/trunk-action@1346cc09eace4beb84e403e199a471346d4684c9 # v0.5.1
+        with:
+          version: 'latest'
+      - name: Build verification DMG
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        with:
+          projectPath: apps/desktop
+          args: --target aarch64-apple-darwin --bundles dmg
+      - name: Record build commit and checksum
+        shell: bash
+        run: |
+          shopt -s nullglob
+          dmgs=(target/aarch64-apple-darwin/release/bundle/dmg/*.dmg)
+          if [[ ${#dmgs[@]} != 1 || ${dmgs[0]} != *_aarch64.dmg ]]; then
+            echo "Expected exactly one Apple Silicon DMG" >&2
+            exit 1
+          fi
+          mkdir verification
+          cp "${dmgs[0]}" verification/
+          git rev-parse HEAD > verification/commit.txt
+          cd verification
+          shasum -a 256 ./*.dmg | tee SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-arm64-${{ github.sha }}
+          path: verification/
+          if-no-files-found: error
+          retention-days: 7
