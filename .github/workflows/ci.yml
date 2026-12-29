@@ -113,7 +113,7 @@ jobs:
         env:
           RUSTFLAGS: "-C instrument-coverage"
           LLVM_PROFILE_FILE: "cargo-test-%p.profraw"
-        run: cargo nextest run --workspace --profile ci
+        run: cargo nextest run --workspace
 
       - name: Verify Cloudflare deployment package without remote changes
         env:
