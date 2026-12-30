@@ -120,6 +120,7 @@ jobs:
           npm ci
           npx cf build
           npx cf deploy --prebuilt --dry-run
+          cargo test --locked -p time-wise-server --test prebuilt -- --ignored
 
       - name: Run runtime and local D1 smoke tests with coverage
         env:
