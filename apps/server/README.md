@@ -12,13 +12,48 @@ All other authentication routes return 503. No provider requests, credentials,
 D1 writes or real login are implemented. The checked-in cf configuration
 uses synthetic values for local verification, not an official deployment.
 
+## Structure and constraints
+
+- `src/`: `lib.rs` (configuration and protocol logic) and Wasm-only `oauth/` modules and SQL queries.
+- `migrations/`: Numbered D1 SQL migrations (`0001`–`0005`; see [`migrations/README.md`](migrations/README.md)).
+- `examples/`: Tooling examples (`deployment`, `worker_tool`).
+- `scripts/`: Build and pinned-toolchain scripts (`build.sh`, `pinned-rust.sh`, `with-rust.sh`).
+- `tests/`: Local D1 and Docker `celld` smoke harness (`smoke.rs`, `prebuilt.rs`, `support/`, `fixtures/`).
+- Root `cloudflare.config.ts`, `deployment.json`, `vite.config.mts`, and `package.json` drive Cloudflare packaging and deployment; generated `build/` remains untracked.
+
+Constraints:
+
+- Keep configuration and protocol logic independent of Worker bindings so native Rust unit tests can cover it without Wasm or Docker.
+- Never edit an applied D1 migration in `migrations/`; add a new numbered migration instead and review compatibility with the currently deployed Worker.
+- Never place real provider secrets in `deployment.json`, `cloudflare.config.ts`, or local synthetic configs.
+
+<details>
+<summary>日本語</summary>
+
+## 構成と制約
+
+- `src/`: `lib.rs`（設定・プロトコルロジック）および Wasm 専用の `oauth/` モジュールと SQL クエリ。
+- `migrations/`: 番号付き D1 SQL マイグレーション（`0001`–`0005`、[`migrations/README.md`](migrations/README.md) を参照）。
+- `examples/`: ツール用 example（`deployment`, `worker_tool`）。
+- `scripts/`: ビルドおよび固定 toolchain スクリプト（`build.sh`, `pinned-rust.sh`, `with-rust.sh`）。
+- `tests/`: ローカル D1 および Docker `celld` smoke ハーネス（`smoke.rs`, `prebuilt.rs`, `support/`, `fixtures/`）。
+- ルートの `cloudflare.config.ts`、`deployment.json`、`vite.config.mts`、`package.json` で Cloudflare のパッケージ化・配置を行い、生成物 `build/` は未追跡のままにする。
+
+制約:
+
+- 設定・プロトコルロジックは Worker binding から分離し、Wasm や Docker なしでネイティブ Rust の単体テストが検証できるように保つ。
+- `migrations/` の適用済み D1 マイグレーションは編集せず、新しい番号付きマイグレーションを追加して稼働中 Worker との互換性を確認する。
+- `deployment.json`、`cloudflare.config.ts`、ローカルの合成設定に実プロバイダーのシークレットを置かない。
+
+</details>
+
 ## Local verification
 
 Use the workspace Rust toolchain. The build script prepares the matching tool automatically:
 
 ```sh
 cargo test -p time-wise-server --locked
-cargo clippy -p time-wise-server --all-targets --locked -- -D warnings
+cargo clippy -p time-wise-server --all-targets --locked -- -D rust_2018_idioms -D warnings
 sh apps/server/scripts/build.sh
 cargo test -p time-wise-server --test smoke worker_discovery -- --ignored
 ```

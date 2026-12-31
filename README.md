@@ -31,6 +31,7 @@ Linux is not a supported product target.
 - [Install](#install)
 - [Usage](#usage)
 - [Self-hosting](#self-hosting)
+- [Workspace](#workspace)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
 - [License](#license)
@@ -123,6 +124,25 @@ button does not yet provide working GitHub login or desktop synchronization.
 認証基盤を自分のCloudflareへ配置できます。origin/profile・別途必要なD1初期化・検証は
 [セルフホスト手順](docs/self-hosting.md)を参照してください。
 現時点では認証は無効で、GitHub loginやdesktop同期は利用できません。
+
+</details>
+
+## Workspace
+
+- [`apps/desktop/`](apps/desktop/README.md) (`time-wise-ui`): Tauri v2 application root and Leptos CSR frontend.
+- [`apps/desktop/src-tauri/`](apps/desktop/src-tauri/README.md) (`time-wise`): Native Tauri shell, tray, measurement, and encrypted SQLite storage.
+- [`apps/server/`](apps/server/README.md) (`time-wise-server`): Rust Cloudflare Worker authentication foundation and D1 migrations.
+- [`tools/celld/`](tools/celld/README.md): Local Cloudflare-compatible runtime (`celld` via root `compose.yaml`).
+- [`PRINCIPLES.md`](PRINCIPLES.md), [`GOALS.md`](GOALS.md), [`docs/adr/`](docs/adr/), and [`docs/glossary.md`](docs/glossary.md): Design principles, measurable goals, architecture decisions, and terminology.
+
+<details>
+<summary>日本語</summary>
+
+- [`apps/desktop/`](apps/desktop/README.md)（`time-wise-ui`）: Tauri v2 アプリケーションルートおよび Leptos CSR フロントエンド。
+- [`apps/desktop/src-tauri/`](apps/desktop/src-tauri/README.md)（`time-wise`）: ネイティブ Tauri シェル、トレイ、計測、暗号化 SQLite 永続化。
+- [`apps/server/`](apps/server/README.md)（`time-wise-server`）: Rust Cloudflare Worker 認証基盤と D1 マイグレーション。
+- [`tools/celld/`](tools/celld/README.md): ルート `compose.yaml` で起動するローカル Cloudflare 互換ランタイム（`celld`）。
+- [`PRINCIPLES.md`](PRINCIPLES.md)、[`GOALS.md`](GOALS.md)、[`docs/adr/`](docs/adr/)、[`docs/glossary.md`](docs/glossary.md): 設計原則、計測可能な目標、ADR、用語集。
 
 </details>
 
