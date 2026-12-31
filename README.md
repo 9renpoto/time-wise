@@ -6,6 +6,7 @@
 [![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg?style=flat-square)](https://github.com/RichardLitt/standard-readme)
 
 A desktop app that records focused-application time and keeps usage history on your device.
+The Japanese reading of Time Wise is **タイムワイズ**.
 
 Time Wise shows where your time goes without collecting window titles, document
 names, browsing URLs, or browser tabs. Usage history remains on the computer and
